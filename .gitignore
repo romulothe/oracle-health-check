@@ -1,0 +1,5 @@
+.env
+reports/*.md
+__pycache__/
+*.pyc
+projeto-completo.pdf

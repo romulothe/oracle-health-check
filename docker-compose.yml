@@ -1,0 +1,31 @@
+services:
+  oracle-xe:
+    image: container-registry.oracle.com/database/express:latest
+    container_name: oracle-xe-ohc
+    ports:
+      - "1523:1521"
+    environment:
+      - ORACLE_PWD=OraclePass1
+    networks:
+      - oracle-lab
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana-ohc
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_INSTALL_PLUGINS=grafana-oracle-datasource
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - oracle-lab
+    depends_on:
+      - oracle-xe
+
+volumes:
+  grafana_data:
+
+networks:
+  oracle-lab:
+    driver: bridge
