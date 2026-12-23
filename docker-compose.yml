@@ -14,17 +14,48 @@ services:
     container_name: grafana-ohc
     ports:
       - "3000:3000"
-    environment:
-      - GF_INSTALL_PLUGINS=grafana-oracle-datasource
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
     networks:
       - oracle-lab
     depends_on:
       - oracle-xe
 
+  oracle-exporter:
+    image: container-registry.oracle.com/database/observability-exporter:2.4.2
+    container_name: oracle-exporter-ohc
+    restart: unless-stopped
+    ports:
+      - "9161:9161"
+    environment:
+      - DB_USERNAME=ohc_mon
+      - DB_PASSWORD=OhcMonPass1
+      - CONFIG_FILE=/config/exporter-config.yaml
+    volumes:
+      - ./exporter:/config:ro
+    networks:
+      - oracle-lab
+    depends_on:
+      oracle-xe:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus-ohc
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - oracle-lab
+    depends_on:
+      - oracle-exporter
+
 volumes:
   grafana_data:
+  prometheus_data:
 
 networks:
   oracle-lab:

@@ -22,16 +22,21 @@ Os limites ficam na função `traffic_light()` do `health_check.py` e podem ser 
 
 ## Estrutura
 
+```
     oracle-health-check/
-    ├── health_check.py      script da Fase 1
-    ├── docker-compose.yml   Oracle XE + Grafana
-    ├── requirements.txt     dependências Python (oracledb)
-    ├── .env.example         valores de conexão usados no laboratório
-    ├── gerar_pdf.py         junta o projeto em um PDF
-    ├── sql/                 as 6 consultas, para rodar à mão no SQL Developer
-    ├── grafana/             dashboard.json (Fase 2)
-    ├── reports/             relatórios gerados (não vão para o Git)
-    └── docs/                imagens do README
+    ├── health_check.py          script da Fase 1
+    ├── docker-compose.yml       Oracle XE, exporter, Prometheus e Grafana
+    ├── requirements.txt         dependências Python (oracledb)
+    ├── .env.example             valores de conexão usados no laboratório
+    ├── .gitignore               arquivos que não vão para o Git
+    ├── README.md                este arquivo
+    ├── sql/                     as 6 consultas, para rodar à mão no SQL Developer
+    ├── exporter/                configuração e métricas do exporter (Fase 2)
+    ├── prometheus/              prometheus.yml, coleta as métricas do exporter
+    ├── grafana/                 dashboard.json e a fonte de dados provisionada
+    ├── reports/                 relatórios gerados (não vão para o Git)
+    └── docs/                    imagens do README
+```
 
 ## Como rodar a Fase 1
 
@@ -80,11 +85,34 @@ O Oracle do container responde na porta **1523** do computador (`1523:1521` no `
 
 A senha do `system` vem da variável `ORACLE_PWD` do `docker-compose.yml`. Esses valores são só do laboratório. Não use no ambiente real.
 
-## Fase 2: Grafana
+## Fase 2: Dashboard no Grafana
 
-O Grafana sobe junto com o `docker-compose` em `http://localhost:3000` (usuário e senha iniciais: `admin` / `admin`), com o plugin `grafana-oracle-datasource`. O dashboard em `grafana/dashboard.json` tem 5 painéis: uso de tablespaces, top SQL, sessões bloqueadas, objetos inválidos e sessões inativas.
+O plugin de Oracle do Grafana é Enterprise (pago). Por isso a Fase 2 usa o caminho aberto: o exporter oficial da Oracle expõe as métricas, o Prometheus guarda o histórico e o Grafana desenha os painéis.
 
-Os passos de configuração (usuário de monitoramento no Oracle, fonte de dados e importação do JSON) serão documentados aqui quando a fase terminar.
+```
+Oracle XE  →  oracle-exporter (9161)  →  Prometheus (9090)  →  Grafana (3000)
+```
+
+![Dashboard](docs/dashboard.png)
+
+### Como rodar
+
+1. Suba os containers: `docker compose up -d`
+2. Crie o usuário de monitoramento (uma vez), conectado como `system` no `XEPDB1`:
+
+```sql
+CREATE USER ohc_mon IDENTIFIED BY "OhcMonPass1";
+GRANT CREATE SESSION TO ohc_mon;
+GRANT SELECT_CATALOG_ROLE TO ohc_mon;
+```
+
+3. Abra o Prometheus em http://localhost:9090/targets e confira se o alvo `oracle` está UP.
+4. Abra o Grafana em http://localhost:3000. A fonte de dados Prometheus já vem configurada.
+5. Importe o painel: **Dashboards → New → Import** e envie `grafana/dashboard.json`.
+
+### Métricas
+
+As consultas ficam em `exporter/ohc-metrics.yaml`: uso dos tablespaces (%), sessões bloqueadas, sessões inativas e objetos inválidos.
 
 ## Limitações
 

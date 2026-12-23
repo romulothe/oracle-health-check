@@ -1,0 +1,16 @@
+databases:
+  default:
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    url: oracle-xe:1521/XEPDB1
+
+metrics:
+  default: default-metrics.toml
+  custom:
+    - /config/ohc-metrics.yaml
+
+web:
+  listenAddresses: [":9161"]
+
+log:
+  disable: 1

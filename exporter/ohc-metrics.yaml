@@ -1,0 +1,93 @@
+metrics:
+  - context: "ohc_tablespace"
+    labels: ["tablespace"]
+    metricsdesc:
+      used_pct: "Percentual usado do tablespace sobre o maximo possivel."
+      used_mb: "MB usados no tablespace."
+      max_mb: "MB maximos do tablespace (considera autoextend)."
+    request: |
+      SELECT
+          df.tablespace_name AS tablespace,
+
+          ROUND((df.alloc_mb - NVL(fs.free_mb, 0)) / df.max_mb * 100, 2) AS used_pct,
+
+          ROUND(df.alloc_mb - NVL(fs.free_mb, 0), 2) AS used_mb,
+
+          ROUND(df.max_mb, 2) AS max_mb
+
+      FROM
+          (
+              SELECT
+                  tablespace_name,
+
+                  SUM(bytes) / 1024 / 1024 AS alloc_mb,
+
+                  SUM(
+                      CASE
+                          WHEN autoextensible = 'YES' THEN GREATEST(bytes, maxbytes)
+                          ELSE bytes
+                      END
+                  ) / 1024 / 1024 AS max_mb
+
+              FROM
+                  dba_data_files
+
+              GROUP BY
+                  tablespace_name
+          ) df
+
+      LEFT JOIN
+          (
+              SELECT
+                  tablespace_name,
+
+                  SUM(bytes) / 1024 / 1024 AS free_mb
+
+              FROM
+                  dba_free_space
+
+              GROUP BY
+                  tablespace_name
+          ) fs
+
+          ON df.tablespace_name = fs.tablespace_name
+
+  - context: "ohc_sessions"
+    metricsdesc:
+      blocked: "Sessoes bloqueadas por outra sessao."
+    request: |
+      SELECT
+          COUNT(*) AS blocked
+
+      FROM
+          v$session
+
+      WHERE
+          blocking_session IS NOT NULL
+
+  - context: "ohc_sessions"
+    metricsdesc:
+      inactive: "Sessoes de usuario inativas."
+    request: |
+      SELECT
+          COUNT(*) AS inactive
+
+      FROM
+          v$session
+
+      WHERE
+          status = 'INACTIVE'
+          AND type = 'USER'
+
+  - context: "ohc_objects"
+    metricsdesc:
+      invalid: "Objetos invalidos no banco."
+    request: |
+      SELECT
+          COUNT(*) AS invalid
+
+      FROM
+          dba_objects
+
+      WHERE
+          status = 'INVALID'
