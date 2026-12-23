@@ -52,6 +52,26 @@ Pré-requisitos: Docker Desktop e Python 3.
 
 O relatório é gravado em `reports/report-AAAAMMDD-HHMM.md`.
 
+## Exemplo de saída
+
+Trecho de um relatório real, gerado em 23/12/2026 num banco recém-criado:
+
+### Resumo
+
+- 🟢 Tablespaces saudáveis (máx 1.02%)
+- 🟢 Sessões bloqueadas: 0
+- 🟢 Objetos inválidos: 0
+- 🟢 Sessões inativas de usuário: 1
+
+### Uso de Tablespaces
+
+| tablespace_name | max_mb | used_mb | used_pct |
+|---|---|---|---|
+| SYSAUX | 32767.98 | 333.69 | 1.02 |
+| SYSTEM | 32767.98 | 271.88 | 0.83 |
+| UNDOTBS1 | 32767.98 | 36.06 | 0.11 |
+| USERS | 32767.98 | 1 | 0 |
+
 ### Conexão
 
 O script lê `DB_USER`, `DB_PASSWORD` e `DB_DSN` das variáveis de ambiente. Sem elas, usa os valores do `.env.example`: usuário `system`, senha `OraclePass1` e `localhost:1523/XEPDB1`.
@@ -70,3 +90,5 @@ Os passos de configuração (usuário de monitoramento no Oracle, fonte de dados
 
 - O usuário precisa de acesso de leitura às views `V$` e `DBA_`.
 - O relatório é uma foto do momento. Não substitui AWR nem ASH.
+- O percentual de uso dos tablespaces é calculado sobre o tamanho máximo dos datafiles autoextensíveis (`MAXBYTES`). O limite real também depende do espaço livre em disco.
+- A `V$SQL` tem uma linha por cursor filho, então o mesmo `sql_id` pode aparecer mais de uma vez no Top SQL.
