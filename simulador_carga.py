@@ -4,6 +4,7 @@ Provoca problemas reais no banco do laboratório
 para o dashboard do Grafana reagir.
 """
 
+import argparse
 import os
 import threading
 import time
@@ -84,6 +85,8 @@ def sessao_que_espera():
 
 
 def bloqueio_de_linha(duracao):
+    with conectar() as conexao:
+        preparar_tabela(conexao)
     linha_travada = threading.Event()
     sessao_a = threading.Thread(
         target=sessao_que_segura, args=(duracao, linha_travada)
@@ -96,7 +99,29 @@ def bloqueio_de_linha(duracao):
     sessao_b.join()
 
 
+CENARIOS = {
+    "bloqueio_de_linha": bloqueio_de_linha,
+}
+
+
+def ler_argumentos():
+    parser = argparse.ArgumentParser(
+        description="Simulador de carga do Oracle Health Check."
+    )
+    parser.add_argument(
+        "--cenario",
+        choices=CENARIOS,
+        required=True,
+        help="cenario a executar",
+    )
+    parser.add_argument(
+        "--duracao",
+        type=int,
+        default=60,
+        help="duracao em segundos (padrao: 60)",
+    )
+    return parser.parse_args()
+
 if __name__ == "__main__":
-    with conectar() as conexao:
-        preparar_tabela(conexao)
-    bloqueio_de_linha(60)
+    args = ler_argumentos()
+    CENARIOS[args.cenario](args.duracao)
