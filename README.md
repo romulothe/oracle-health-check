@@ -2,10 +2,11 @@
 
 Script em Python que coleta métricas de saúde de um banco Oracle e gera um relatório em Markdown com um resumo em semáforo (🟢 🟡 🔴). O ambiente de teste roda em Docker: Oracle XE 21c e Grafana.
 
-O projeto tem duas fases:
+O projeto tem três partes:
 
 1. **Relatório em Markdown** (pronto): `health_check.py` consulta o banco e grava o relatório na pasta `reports/`.
-2. **Dashboard no Grafana** (em andamento): painéis com as mesmas métricas, em `grafana/dashboard.json`.
+2. **Dashboard no Grafana** (pronto): painéis com as mesmas métricas, em `grafana/dashboard.json`.
+3. **Simulador de carga** (pronto): `simulador_carga.py` provoca problemas no banco para o dashboard reagir.
 
 ## O que o script verifica
 
@@ -25,6 +26,7 @@ Os limites ficam na função `traffic_light()` do `health_check.py` e podem ser 
 ```
     oracle-health-check/
     ├── health_check.py          script da Fase 1
+    ├── simulador_carga.py       simulador de carga, provoca problemas para o dashboard reagir
     ├── docker-compose.yml       Oracle XE, exporter, Prometheus e Grafana
     ├── requirements.txt         dependências Python (oracledb)
     ├── .env.example             valores de conexão usados no laboratório
@@ -113,6 +115,57 @@ GRANT SELECT_CATALOG_ROLE TO ohc_mon;
 ### Métricas
 
 As consultas ficam em `exporter/ohc-metrics.yaml`: uso dos tablespaces (%), sessões bloqueadas, sessões inativas e objetos inválidos.
+
+## Simulador de carga
+
+O `simulador_carga.py` provoca problemas reais no Oracle do laboratório para o dashboard reagir. Cada cenário mexe em um painel e, quando termina, deixa o banco limpo.
+
+### Preparação (uma vez)
+
+Conectado como `system` no `XEPDB1`:
+
+```sql
+CREATE USER ohc_simulator IDENTIFIED BY "abc123"
+    DEFAULT TABLESPACE users
+    QUOTA UNLIMITED ON users;
+
+GRANT CREATE SESSION TO ohc_simulator;
+
+GRANT CREATE TABLE TO ohc_simulator;
+
+GRANT CREATE PROCEDURE TO ohc_simulator;
+
+CREATE TABLESPACE sim_ts
+    DATAFILE '/opt/oracle/oradata/XE/XEPDB1/sim_ts01.dbf' SIZE 10M
+    AUTOEXTEND OFF;
+
+ALTER USER ohc_simulator QUOTA UNLIMITED ON sim_ts;
+```
+
+A senha é só de laboratório. O `ohc_simulator` é um usuário isolado: só mexe nas próprias tabelas.
+
+### Como rodar
+
+Abra o dashboard no Grafana e rode um cenário:
+
+```
+py simulador_carga.py --cenario bloqueio_de_linha --duracao 60
+```
+
+`--duracao` é o tempo, em segundos, que o problema fica de pé (padrão: 60). O script lê `DB_DSN`, `SIM_USER` e `SIM_PASSWORD` das variáveis de ambiente. Sem elas, usa os valores do laboratório.
+
+### Cenários
+
+| Cenário | O que faz | Painel que reage |
+|---|---|---|
+| `bloqueio_de_linha` | Uma sessão segura uma linha sem commit e outra fica esperando | Sessões bloqueadas |
+| `sessoes_inativas` | Abre 15 conexões e as deixa paradas | Sessões inativas |
+| `objetos_invalidos` | Apaga uma tabela da qual um procedimento depende | Objetos inválidos |
+| `crescimento_tablespace` | Enche um tablespace de 10 MB | Uso dos tablespaces |
+
+Exemplo: no `crescimento_tablespace`, o tablespace `SIM_TS` sobe de 10% a 100% e volta ao normal quando a tabela é removida.
+
+![Tablespace enchendo e voltando ao normal](docs/simulador_crescimento_tablespace.png)
 
 ## Limitações
 
