@@ -14,6 +14,7 @@ import oracledb
 DSN = os.getenv("DB_DSN", "localhost:1523/XEPDB1")
 USUARIO = os.getenv("SIM_USER", "ohc_simulator")
 SENHA = os.getenv("SIM_PASSWORD", "abc123")
+QUANTIDADE_SESSOES = 15
 
 
 def conectar():
@@ -98,9 +99,32 @@ def bloqueio_de_linha(duracao):
     sessao_a.join()
     sessao_b.join()
 
+def sessoes_inativas(duracao):
+    conexoes = []
+    try:
+        for _ in range(QUANTIDADE_SESSOES):
+            conexao = conectar()
+            conexoes.append(conexao)
+            cursor = conexao.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    1
+                FROM
+                    dual
+                """
+            )
+        print(f"{len(conexoes)} sessões abertas e paradas")
+        time.sleep(duracao)
+    finally:
+        for conexao in conexoes:
+            conexao.close()
+        print("Sessões encerradas")
+
 
 CENARIOS = {
     "bloqueio_de_linha": bloqueio_de_linha,
+    "sessoes_inativas": sessoes_inativas,
 }
 
 
@@ -121,6 +145,7 @@ def ler_argumentos():
         help="duracao em segundos (padrao: 60)",
     )
     return parser.parse_args()
+
 
 if __name__ == "__main__":
     args = ler_argumentos()
