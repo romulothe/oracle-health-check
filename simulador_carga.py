@@ -99,6 +99,7 @@ def bloqueio_de_linha(duracao):
     sessao_a.join()
     sessao_b.join()
 
+
 def sessoes_inativas(duracao):
     conexoes = []
     try:
@@ -110,21 +111,108 @@ def sessoes_inativas(duracao):
                 """
                 SELECT
                     1
+                    
                 FROM
                     dual
                 """
             )
-        print(f"{len(conexoes)} sessões abertas e paradas")
+        print(f"{len(conexoes)} sessoes abertas e paradas")
         time.sleep(duracao)
     finally:
         for conexao in conexoes:
             conexao.close()
-        print("Sessões encerradas")
+        print("Sessoes encerradas")
+
+
+def tabela_existe(cursor, nome):
+    cursor.execute(
+        """
+        SELECT
+            COUNT(*)
+
+        FROM
+            user_tables
+
+        WHERE
+            table_name = :nome
+        """,
+        nome=nome,
+    )
+    return cursor.fetchone()[0] > 0
+
+
+def objetos_invalidos(duracao):
+    with conectar() as conexao:
+        cursor = conexao.cursor()
+        if not tabela_existe(cursor, "SIM_DEPENDENCIA"):
+            cursor.execute("CREATE TABLE sim_dependencia (id NUMBER)")
+        cursor.execute(
+            """
+            CREATE OR REPLACE PROCEDURE sim_procedimento AS
+                total NUMBER;
+            BEGIN
+                SELECT
+                    COUNT(*)
+
+                INTO total
+
+                FROM
+                    sim_dependencia;
+            END;
+            """
+        )
+        try:
+            cursor.execute("DROP TABLE sim_dependencia PURGE")
+            print("Tabela removida: sim_procedimento ficou invalido")
+            time.sleep(duracao)
+        finally:
+            cursor.execute("CREATE TABLE sim_dependencia (id NUMBER)")
+            cursor.execute("ALTER PROCEDURE sim_procedimento COMPILE")
+            print("Tabela recriada e procedimento recompilado")
+
+
+def crescimento_tablespace(duracao):
+    with conectar() as conexao:
+        cursor = conexao.cursor()
+        if not tabela_existe(cursor, "SIM_ESPACO"):
+            cursor.execute(
+                """
+                CREATE TABLE sim_espaco (
+                    id NUMBER,
+                    dados VARCHAR2(2000)
+                )
+                TABLESPACE sim_ts
+                """
+            )
+        try:
+            linhas = 0
+            try:
+                while True:
+                    cursor.execute(
+                        """
+                        INSERT INTO sim_espaco (id, dados)
+                        VALUES (:id, RPAD('x', 2000, 'x'))
+                        """,
+                        id=linhas + 1,
+                    )
+                    linhas += 1
+            except oracledb.DatabaseError as erro:
+                detalhe = erro.args[0]
+                if detalhe.code != 1653:
+                    raise
+                print(f"Tablespace cheio com {linhas} linhas")
+            conexao.commit()
+            time.sleep(duracao)
+        finally:
+            cursor.execute("DROP TABLE sim_espaco PURGE")
+            print("Tabela removida: espaco liberado")
 
 
 CENARIOS = {
     "bloqueio_de_linha": bloqueio_de_linha,
     "sessoes_inativas": sessoes_inativas,
+    "objetos_invalidos": objetos_invalidos,
+    "crescimento_tablespace": crescimento_tablespace,
 }
 
 
