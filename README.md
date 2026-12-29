@@ -35,7 +35,7 @@ Os limites ficam na função `traffic_light()` do `health_check.py` e podem ser 
     ├── sql/                     as 6 consultas, para rodar à mão no SQL Developer
     ├── exporter/                configuração e métricas do exporter (Fase 2)
     ├── prometheus/              prometheus.yml, coleta as métricas do exporter
-    ├── grafana/                 dashboard.json e a fonte de dados provisionada
+    ├── grafana/                 dashboard.json, fonte de dados e alerta provisionados
     ├── reports/                 relatórios gerados (não vão para o Git)
     └── docs/                    imagens do README
 ```
@@ -120,6 +120,8 @@ As consultas ficam em `exporter/ohc-metrics.yaml`: uso dos tablespaces (%), sess
 
 O `simulador_carga.py` provoca problemas reais no Oracle do laboratório para o dashboard reagir. Cada cenário mexe em um painel e, quando termina, deixa o banco limpo.
 
+![Dashboard com o painel Sessões bloqueadas em vermelho](docs/simulador_bloqueio_de_linha.png)
+
 ### Preparação (uma vez)
 
 Conectado como `system` no `XEPDB1`:
@@ -163,7 +165,23 @@ py simulador_carga.py --cenario bloqueio_de_linha --duracao 60
 | `objetos_invalidos` | Apaga uma tabela da qual um procedimento depende | Objetos inválidos |
 | `crescimento_tablespace` | Enche um tablespace de 10 MB | Uso dos tablespaces |
 
-Exemplo: no `crescimento_tablespace`, o tablespace `SIM_TS` sobe de 10% a 100% e volta ao normal quando a tabela é removida.
+### Alerta no Grafana
+
+A regra "Sessões bloqueadas" fica em `grafana/provisioning/alerting/sessoes-bloqueadas.yaml` e é carregada sozinha quando o Grafana sobe. Ela consulta `oracledb_ohc_sessions_blocked` a cada 10 segundos e dispara depois de 30 segundos com pelo menos uma sessão bloqueada. Para ver o estado passar de Normal para Pending e Firing, rode o bloqueio por mais tempo:
+
+```
+py simulador_carga.py --cenario bloqueio_de_linha --duracao 120
+```
+
+Primeiro a regra espera o tempo configurado (Pending), depois dispara (Firing):
+
+![Alerta em Pending](docs/alerta_pending.png)
+
+![Alerta em Firing](docs/alerta_firing.png)
+
+### Outro exemplo
+
+No `crescimento_tablespace`, o tablespace `SIM_TS` sobe de 10% a 100% e volta ao normal quando a tabela é removida.
 
 ![Tablespace enchendo e voltando ao normal](docs/simulador_crescimento_tablespace.png)
 
